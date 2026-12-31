@@ -80,27 +80,38 @@ ssh ${PC_USER}@${PC_IP} "echo SSH works"
 chmod 600 ~/.ssh/id_rsa
 ```
 
-### 3. Deploy Windows Automation
+### 3. Set up the Windows PC
 
-Deploy the required PowerShell scripts and scheduled tasks to your Windows PC:
+`windows/s.ps1` is the only script needed to set up the PC, for a rebuild or an update. It is safe to run more than once.
 
-```bash
-# Run the comprehensive deployment script
-./deploy-all-automation.sh
+1. Install Zwift on the PC first, and Sunshine and Sauce for Zwift if you use them. If you add Sunshine later, run the script again.
+2. Put the public keys that may connect over SSH in `windows/keys.pub`, one per line. Git ignores this file.
+3. Serve the folder from your Mac, and stop the server when you have finished:
 
-# This will:
-# - Create PowerShell scripts (LaunchZwift.ps1, LaunchSauce.ps1, zwift-launcher-keys.ps1)
-# - Create scheduled tasks (LaunchZwiftRemote, LaunchSauceRemote, ZwiftLauncherKeys)
-# - Verify deployment
-```
+   ```bash
+   uv run python -m http.server 8000 --directory windows
+   ```
 
-The deployment script sets up:
+4. On the PC, in PowerShell opened with "Run as administrator":
 
-- **LaunchZwiftRemote**: Scheduled task that launches Zwift Launcher
-- **ZwiftLauncherKeys**: Scheduled task that automates launcher keyboard input (Tab, Tab, Enter)
-- **LaunchSauceRemote**: Scheduled task that launches Sauce for Zwift
+   ```powershell
+   irm http://<mac-ip>:8000/s.ps1 -OutFile s.ps1; powershell -ep bypass -f s.ps1 <mac-ip>
+   ```
 
-**Important**: This step only needs to be done once. The automation will persist across PC reboots.
+The script prints a summary with `OK` or `FAILED` for each step. It:
+
+- installs and starts the OpenSSH server, and installs the keys from `keys.pub`
+- limits SSH, ping and Sunshine to the local network
+- creates the scheduled tasks **LaunchZwiftRemote** (opens the launcher), **ZwiftLauncherKeys** (presses Tab, Tab, Enter in it) and **LaunchSauceRemote** (opens Sauce for Zwift)
+- turns on Wake-on-LAN, and turns off Fast Startup, sleep and hibernation
+- sets Sunshine to start manually, not at boot
+
+Do these by hand:
+
+- [Autologon](https://learn.microsoft.com/sysinternals/downloads/autologon), so that the desktop is ready after a remote start
+- Windows updates
+- in the BIOS, turn Wake on LAN on and Deep Sleep Control off
+- the CI runner, if you use one, which is managed outside this repository
 
 See [ZWIFT_LAUNCHER_AUTOMATION.md](ZWIFT_LAUNCHER_AUTOMATION.md) for technical details about how the launcher automation works.
 

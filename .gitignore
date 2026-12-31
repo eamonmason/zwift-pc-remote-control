@@ -79,3 +79,6 @@ id_rsa
 id_rsa.pub
 *.pem
 *.key
+
+# SSH public keys served to the PC by windows/s.ps1
+windows/keys.pub
