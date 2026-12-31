@@ -119,108 +119,13 @@ Step 9:  Set process priorities
 
 ## Deployment
 
-### Automated Setup Script
+`windows/s.ps1` installs the keys script and creates the scheduled task. See "Set up the Windows PC" in [README.md](README.md).
 
-Create and run this script from your Mac to deploy the automation:
+To test the task on its own, start the Zwift launcher on the PC, then run:
 
 ```bash
-#!/bin/bash
-# deploy-zwift-launcher-automation.sh
-
-echo "=== Deploying Zwift Launcher Automation ==="
-
-# Step 1: Create PowerShell script locally
-cat > /tmp/zwift-launcher-keys.ps1 << 'EOF'
-# Wait for launcher window
-Start-Sleep -Seconds 2
-
-# Find ZwiftLauncher process
-$process = Get-Process ZwiftLauncher -ErrorAction SilentlyContinue
-if (-not $process) {
-    Write-Host 'ZwiftLauncher not found'
-    exit 1
-}
-
-# Windows API for window activation
-Add-Type @"
-    using System;
-    using System.Runtime.InteropServices;
-    public class WinAPI {
-        [DllImport("user32.dll")]
-        public static extern bool SetForegroundWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-        [DllImport("user32.dll")]
-        public static extern bool IsIconic(IntPtr hWnd);
-    }
-"@
-
-# Get window handle
-$hwnd = $process.MainWindowHandle
-if ($hwnd -eq 0) {
-    Write-Host 'Window handle is 0'
-    exit 1
-}
-
-# Restore if minimized
-if ([WinAPI]::IsIconic($hwnd)) {
-    [WinAPI]::ShowWindow($hwnd, 9)
-    Start-Sleep -Milliseconds 300
-}
-
-# Set foreground
-[WinAPI]::SetForegroundWindow($hwnd) | Out-Null
-Start-Sleep -Milliseconds 500
-
-# Send keys
-Add-Type -AssemblyName System.Windows.Forms
-[System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-Start-Sleep -Milliseconds 500
-[System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-Start-Sleep -Milliseconds 500
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-
-Write-Host 'Keys sent successfully'
-EOF
-
-# Step 2: Copy script to Windows PC
-echo "Copying PowerShell script to PC..."
-scp /tmp/zwift-launcher-keys.ps1 eamon@192.168.1.194:C:/Users/eamon/zwift-launcher-keys.ps1
-
-# Step 3: Create scheduled task
-echo "Creating scheduled task..."
-ssh eamon@192.168.1.194 "schtasks /Create /TN ZwiftLauncherKeys /TR \"powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\\Users\\eamon\\zwift-launcher-keys.ps1\" /SC ONCE /ST 00:00 /RL HIGHEST /F"
-
-# Step 4: Verify deployment
-echo ""
-echo "=== Verifying Deployment ==="
-ssh eamon@192.168.1.194 "dir C:\\Users\\eamon\\zwift-launcher-keys.ps1"
-ssh eamon@192.168.1.194 "schtasks /Query /TN ZwiftLauncherKeys /FO LIST"
-
-echo ""
-echo "✅ Deployment complete!"
+ssh eamon@192.168.1.194 "schtasks /Run /TN ZwiftLauncherKeys"
 ```
-
-### Manual Setup (if needed)
-
-If the automated script doesn't work, manually set up on the Windows PC:
-
-1. **Create PowerShell script** at `C:\Users\eamon\zwift-launcher-keys.ps1` with the content shown above
-
-2. **Create scheduled task**:
-
-   ```powershell
-   schtasks /Create /TN ZwiftLauncherKeys /TR "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\Users\eamon\zwift-launcher-keys.ps1" /SC ONCE /ST 00:00 /RL HIGHEST
-   ```
-
-3. **Test the task**:
-
-   ```powershell
-   # Start Zwift launcher manually first
-   schtasks /Run /TN ZwiftLauncherKeys
-   ```
 
 ## Technical Details
 
