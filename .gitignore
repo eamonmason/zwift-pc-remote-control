@@ -82,3 +82,6 @@ id_rsa.pub
 
 # SSH public keys served to the PC by windows/s.ps1
 windows/keys.pub
+
+# The CI runner supervisor served by windows/s.ps1, kept in another repository
+windows/supervisor.py

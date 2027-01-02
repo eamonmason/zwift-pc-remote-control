@@ -86,13 +86,19 @@ chmod 600 ~/.ssh/id_rsa
 
 1. Install Zwift on the PC first, and Sunshine and Sauce for Zwift if you use them. If you add Sunshine later, run the script again.
 2. Put the public keys that may connect over SSH in `windows/keys.pub`, one per line. Git ignores this file.
-3. Serve the folder from your Mac, and stop the server when you have finished:
+3. If the PC runs the CI runner, link its supervisor into the folder once. Git ignores this link too. Pull that repository before each run, so that the PC gets the latest version:
+
+   ```bash
+   ln -s <path-to>/scripts/pc-runner/supervisor.py windows/supervisor.py
+   ```
+
+4. Serve the folder from your Mac, and stop the server when you have finished:
 
    ```bash
    uv run python -m http.server 8000 --directory windows
    ```
 
-4. On the PC, in PowerShell opened with "Run as administrator":
+5. On the PC, in PowerShell opened with "Run as administrator":
 
    ```powershell
    irm http://<mac-ip>:8000/s.ps1 -OutFile s.ps1; powershell -ep bypass -f s.ps1 <mac-ip>
@@ -105,13 +111,14 @@ The script prints a summary with `OK` or `FAILED` for each step. It:
 - creates the scheduled tasks **LaunchZwiftRemote** (opens the launcher), **ZwiftLauncherKeys** (presses Tab, Tab, Enter in it) and **LaunchSauceRemote** (opens Sauce for Zwift)
 - turns on Wake-on-LAN, and turns off Fast Startup, sleep and hibernation
 - sets Sunshine to start manually, not at boot
+- updates the CI runner's supervisor, if the runner is installed, but never while a job is running
 
 Do these by hand:
 
 - [Autologon](https://learn.microsoft.com/sysinternals/downloads/autologon), so that the desktop is ready after a remote start
 - Windows updates
 - in the BIOS, turn Wake on LAN on and Deep Sleep Control off
-- the CI runner, if you use one, which is managed outside this repository
+- the first install of the CI runner, if you use one, which is managed outside this repository
 
 See [ZWIFT_LAUNCHER_AUTOMATION.md](ZWIFT_LAUNCHER_AUTOMATION.md) for technical details about how the launcher automation works.
 
