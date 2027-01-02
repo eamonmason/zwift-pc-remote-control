@@ -156,8 +156,51 @@ Step 'Sunshine starts manually, not at boot' {
     Set-Service SunshineService -StartupType Manual
 }
 
+Step 'Update the CI runner supervisor (supervisor.py)' {
+    $distro = 'indoor-cycling-runner'
+    # wsl.exe lists names in UTF-16, which arrives here with a null after every letter.
+    $names = @()
+    if (Get-Command wsl.exe -ErrorAction SilentlyContinue) {
+        $names = @(wsl.exe -l -q | ForEach-Object { ($_ -replace "`0", '').Trim() })
+    }
+    if ($names -notcontains $distro) {
+        Write-Host 'The CI runner is not installed. Nothing to update.'
+        return
+    }
+    $new = Join-Path $env:TEMP 'supervisor.py'
+    Remove-Item $new -ErrorAction SilentlyContinue
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri "$base/supervisor.py" -OutFile $new
+    } catch {
+        throw "supervisor.py is not in the served folder (see README.md): $_"
+    }
+    $want = (Get-FileHash $new -Algorithm SHA256).Hash
+    $live = '/opt/pc-runner/supervisor.py'
+    if ("$(wsl.exe -d $distro -u root -- sha256sum $live)".Split(' ')[0] -eq $want) {
+        Write-Host 'Already up to date'
+        return
+    }
+    # Through cmd, because PowerShell 5.1 changes the bytes it pipes to a program.
+    cmd.exe /c "wsl.exe -d $distro -u root -- tee /root/supervisor.new < `"$new`" > nul"
+    if ("$(wsl.exe -d $distro -u root -- sha256sum /root/supervisor.new)".Split(' ')[0] -ne $want) {
+        throw 'The copy in the runner does not match. The old supervisor is still in place'
+    }
+    # A restart would kill a running job.
+    wsl.exe -d $distro -u root -- pgrep -u runner -f Runner.Worker | Out-Null
+    if ($LASTEXITCODE -eq 0) { throw 'A CI job is running. Run this script again when it has finished' }
+    if ($LASTEXITCODE -ne 1) { throw 'Cannot tell whether a CI job is running' }
+    wsl.exe -d $distro -u root -- install -m 755 /root/supervisor.new $live
+    if ($LASTEXITCODE -ne 0) { throw 'Could not install the new supervisor' }
+    wsl.exe -d $distro -u root -- systemctl restart pc-runner-supervisor
+    if ($LASTEXITCODE -ne 0) { throw 'The supervisor did not restart' }
+    Start-Sleep 5
+    wsl.exe -d $distro -u root -- systemctl is-active --quiet pc-runner-supervisor
+    if ($LASTEXITCODE -ne 0) { throw 'The supervisor stopped after the update' }
+    Write-Host 'Updated and restarted'
+}
+
 Write-Host "`n===== Summary =====" -ForegroundColor Cyan
 $results | ForEach-Object { Write-Host $_ }
 Get-Service sshd -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
 
-Write-Host 'Not done by this script (see README.md): Autologon, Windows updates, apps, CI runner.'
+Write-Host 'Not done by this script (see README.md): Autologon, Windows updates, apps, first install of the CI runner.'

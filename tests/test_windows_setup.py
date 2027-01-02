@@ -13,9 +13,12 @@ SCRIPT = (WINDOWS / "s.ps1").read_text(encoding="utf-8")
 
 def test_downloaded_files_are_in_the_served_folder():
     names = set(re.findall(r"\$base/([\w.-]+)", SCRIPT))
-    # keys.pub is personal, so git ignores it.
-    assert names == {"keys.pub", "zwift-launcher-keys.ps1", "LaunchSauce.ps1"}
-    for name in names - {"keys.pub"}:
+    # These two are personal or kept in another repository, so git ignores them here.
+    ignored = {"keys.pub", "supervisor.py"}
+    assert names == ignored | {"zwift-launcher-keys.ps1", "LaunchSauce.ps1"}
+    gitignore = (WINDOWS.parent / ".gitignore").read_text().splitlines()
+    assert {f"windows/{name}" for name in ignored} <= set(gitignore)
+    for name in names - ignored:
         assert (WINDOWS / name).is_file()
 
 
@@ -30,6 +33,10 @@ def test_registers_the_tasks_the_api_runs(field):
 
 def test_sunshine_is_set_to_manual_start():
     assert "Set-Service SunshineService -StartupType Manual" in SCRIPT
+
+
+def test_the_ci_runner_is_not_restarted_during_a_job():
+    assert SCRIPT.index("Runner.Worker") < SCRIPT.index("systemctl restart pc-runner-supervisor")
 
 
 @pytest.mark.parametrize("path", sorted(WINDOWS.glob("*.ps1")), ids=lambda p: p.name)
